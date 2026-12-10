@@ -1,0 +1,19 @@
+[package]
+name = "hackathon-inferno"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+
+[dependencies]
+inferno = { package = "inferno-rs", path = "vendor/inferno" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+rand = "0.8"
+rand_chacha = "0.3"
+rand_distr = "0.4"
+serde_json = "1"
+serde_yaml = "0.9"
+tempfile = "3"
+
+[features]
+cuda = ["inferno/cuda"]

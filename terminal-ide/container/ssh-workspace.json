@@ -1,0 +1,19 @@
+{
+  "root": "/workspace",
+  "shell": "/bin/bash",
+  "connection": {
+    "kind": "ssh",
+    "host": "devel-larger-ssd.tail2d5ebd.ts.net",
+    "port": 2222,
+    "user": "dev",
+    "identity_file": "/Users/liamdouglasgiles/.ssh/devkey",
+    "known_hosts_file": "/Users/liamdouglasgiles/.ssh/known_hosts"
+  },
+  "notebook": {
+    "enabled": true
+  },
+  "display": {
+    "kind": "tui",
+    "port": 8787
+  }
+}

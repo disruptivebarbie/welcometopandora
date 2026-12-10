@@ -1,0 +1,17 @@
+WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+COMMENT = _{ "#" ~ (!"\n" ~ ANY)* }
+script = { SOI ~ statement* ~ EOI }
+statement = _{ (set_env | cd | cached | operation) ~ ";" }
+set_env = { "env" ~ string ~ "=" ~ string }
+cd = { "cd" ~ string }
+cached = { "cache" ~ integer ~ "{" ~ operation ~ "}" }
+operation = _{ pipeline | context | parse_ast | read | write | refactor }
+pipeline = { command ~ ("|" ~ command)* }
+command = { "exec" ~ string ~ string* }
+context = { "context" ~ string }
+parse_ast = { "ast" ~ string ~ string }
+read = { "read" ~ string }
+write = { "write" ~ string ~ string }
+refactor = { "refactor" ~ string ~ string }
+integer = @{ ASCII_DIGIT+ }
+string = @{ "\"" ~ ("\\" ~ ANY | !("\"" | "\\") ~ ANY)* ~ "\"" }
