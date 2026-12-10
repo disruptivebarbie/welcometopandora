@@ -83,13 +83,29 @@ show-off launcher. Its banner retains the original Pandora demo copy.
 The alignment path uses the raw-z Gibbs GP posterior mean, the frozen
 anisotropic VP diagonal, max-margin IRL, role-weighted Huber fitting, clipped
 AdamW and adaptive Langevin injection. The checkpoint carries the tensors for
-this drift path, including the receiver reference and reward head. It uses f32
-Candle tensors and Rust sampling, so it is not bitwise equivalent to PyTorch.
-The VAE is the Inferno spectral implementation. The Python wrapper's packed
-134-feature GP, text condenser and remaining optional model heads are outside
-the paired-latent trainer implemented here.
+this drift path, including the receiver reference and reward head. The Rust
+trainer uses f32 Candle tensors and its own sampling, so numerical results
+can differ from PyTorch. The VAE is the Inferno spectral implementation.
+The production packed 134-feature GP, text condenser, and auxiliary model
+heads from Python's `DeepKernels` still need to be ported.
 
 Inferno source comes from the mounted `inferno-for-crates-io` checkout
 (`63f4c52f4e0137c6aedc4418fb23652bcf1e7e35`). RustySecrets and the local
 terminal come from `notebook-workspace`
 (`6ecab26d15fa3329e2d2db4b459ab86a0fcf4460`).
+
+## Hosted inference with real weights
+
+Use the DeepKernels API deployment's HTTPS endpoint and curl 7.76 or newer:
+
+```sh
+cargo run --locked -- infer --input features.json \
+  --endpoint https://YOUR_API_HOST/api/hackathon/infer
+```
+
+`features.json` contains `{"x":[...],"manifest_hash":"..."}`, with one
+feature vector in the hosted model's input order. Use the deployment's
+feature manifest for the vector and layout hash. The endpoint returns the
+predictive mean, variance, per-latent statistics and worker latency as JSON.
+It requires no account or AWS credentials. The hosted checkpoint stays on AWS.
+Local `train --weights` still warm-starts the trainer from a caller-supplied checkpoint.

@@ -6,7 +6,7 @@ use hackathon_inferno::{
 };
 use inferno::candle::Device;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 #[derive(Parser)]
 #[command(about = "Train and show the Pandora latent bridge")]
@@ -17,6 +17,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Predict with real weights on the hosted DeepKernels CPU worker.
+    Infer {
+        /// JSON file containing x and, if required, manifest_hash.
+        #[arg(long)]
+        input: PathBuf,
+        /// Public HTTPS endpoint ending in /api/hackathon/infer.
+        #[arg(long)]
+        endpoint: String,
+    },
     /// Post-train the latent GP on row-aligned sender and receiver shards.
     Train(TrainArgs),
     /// Encode input windows with the Inferno spectral VAE.
@@ -114,6 +123,22 @@ fn device(name: &str) -> Result<Device> {
 
 fn main() -> Result<()> {
     match Cli::parse().command {
+        Action::Infer { input, endpoint } => {
+            ensure!(endpoint.starts_with("https://"), "use an HTTPS inference endpoint");
+            let request = std::fs::File::open(&input)
+                .with_context(|| format!("could not open {}", input.display()))?;
+            let status = Command::new("curl")
+                .args([
+                    "--disable", "--proto", "=https", "--silent", "--show-error",
+                    "--fail-with-body", "--connect-timeout", "5", "--max-time", "55",
+                    "--header", "Content-Type: application/json",
+                    "--data-binary", "@-", "--url", &endpoint,
+                ])
+                .stdin(Stdio::from(request))
+                .status()
+                .context("could not run curl")?;
+            ensure!(status.success(), "hosted inference request failed");
+        }
         Action::Train(args) => {
             ensure!(
                 args.epochs > 0 && args.inducing != Some(0),
