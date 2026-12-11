@@ -26,7 +26,9 @@ The Aitchison log-ratio map sends the open simplex to $\mathbb{R}^{K-1}$, liftin
 Let $\mu(\zeta)$ and $\nu(\zeta)$ denote the source and target Gaussian-mixture representations extracted from the amortised posterior at noise bundle $\zeta$, with $K$ and $L$ mixture components respectively. In the pairwise mixture formulation, the entropic coupling $\Pi \in \mathbb{R}^{K \times L}$ on the mixture weights gives a mixture of $KL$ pairwise Gaussian bridges (Delon and Desolneux, 2020):
 
 $$
-\pi^\ast(x, t) = \sum_{k,l} \Pi_{kl}\,\pi^\ast_{kl}(x, t). \tag{1}
+
+\pi^\ast(x, t) = \sum_{k,l} \Pi_{kl}\,\pi^\ast_{kl}(x, t). \qquad \text{(1)}
+
 $$
 
 Here $\pi^\ast_{kl}$ is the pairwise bridge between mixture component $k$ of $\mu$ and component $l$ of $\nu$.
@@ -34,13 +36,17 @@ Here $\pi^\ast_{kl}$ is the pairwise bridge between mixture component $k$ of $\m
 **Closed-form pairwise drift.** Each pairwise bridge $\pi^\ast_{kl}$ admits a closed-form drift via the Janati primitive (Janati et al., 2020). Under a Brownian reference $dX_t = \sigma\,dW_t$, the drift takes the standard Bures-entropic form. Under a model-endogenous Langevin-like reference,
 
 $$
-dX_t = b_{\mathrm{ref}}(X_t, t; \phi)\,dt + \sigma_{\mathrm{endog}}(X_t, t)\,dW_t, \tag{2}
+
+dX_t = b_{\mathrm{ref}}(X_t, t; \phi)\,dt + \sigma_{\mathrm{endog}}(X_t, t)\,dW_t, \qquad \text{(2)}
+
 $$
 
 where $b_{\mathrm{ref}}$ is the gradient of a learned evidence lower bound (ELBO) potential and $\sigma_{\mathrm{endog}}$ is the state-dependent diffusion coefficient, the same primitive applies after the $Z$-coordinate transformation $Z_t = \Phi(t)^{-1} X_t - \psi(t)$, with per-pair Riccati propagation governed by the controllability Gramian
 
 $$
-G(T) = \int_0^T \Phi(s)^{-1} \sigma_{\mathrm{endog}}(X_s, s)^2 \Phi(s)^{-\top}\,ds. \tag{3}
+
+G(T) = \int_0^T \Phi(s)^{-1} \sigma_{\mathrm{endog}}(X_s, s)^2 \Phi(s)^{-\top}\,ds. \qquad \text{(3)}
+
 $$
 
 The closed-form recovery is exact under a Brownian reference and exact up to local linearisation under the model-endogenous reference. An Ornstein–Uhlenbeck reference $dX_t = -\Theta(X_t - \bar{\mu})\,dt + \sigma\,dW_t$ admits an exact closed form in the transformed coordinates $Z_t = \Phi(t)^{-1} X_t - \psi(t)$. Conjecture 1 states the proposed linearisation error bound for the model-endogenous reference.
@@ -72,13 +78,17 @@ The kernel’s distinctive property is that its covariance forward and an embedd
 **Discretised forward.** Fix a noise bundle $\zeta = (u_{\mathrm{global}}, u_{\mathrm{local}}, \eta_d, \eta_f, \eta_\ell)$ drawn from a strictly stratified Sobol or Latin-hypercube design over the unit cube of total dimension $d_\zeta$. Given current state $x_t$, the amortised pipeline produces a deterministic mapping
 
 $$
-(x_t, t, \zeta) \longmapsto \bigl(\pi(\zeta), B(\zeta), W(\zeta), \omega(\zeta), \mu_{\mathrm{GMM}}(\zeta), \Sigma_{\mathrm{GMM}}(\zeta)\bigr), \tag{4}
+
+(x_t, t, \zeta) \longmapsto \bigl(\pi(\zeta), B(\zeta), W(\zeta), \omega(\zeta), \mu_{\mathrm{GMM}}(\zeta), \Sigma_{\mathrm{GMM}}(\zeta)\bigr), \qquad \text{(4)}
+
 $$
 
 and a state-conditional Langevin temperature $\varepsilon_t = \mathbb{E}_{\mathrm{GMM}}[\sigma^2 \mid x_t]$ computed in closed form from the temperature module’s three-component prior over past-$T$ Itô variances. The discretised SDE step is
 
 $$
-x_{t+\Delta t} = x_t + b_\theta(x_t, t \mid \zeta)\,\Delta t + \sqrt{2}\,\varepsilon_t\,\Delta W_t, \qquad \Delta W_t = \sqrt{\Delta t}\,\eta_d, \tag{5}
+
+x_{t+\Delta t} = x_t + b_\theta(x_t, t \mid \zeta)\,\Delta t + \sqrt{2}\,\varepsilon_t\,\Delta W_t, \qquad \Delta W_t = \sqrt{\Delta t}\,\eta_d, \qquad \text{(5)}
+
 $$
 
 where $b_\theta$ is the closed-form bridge drift projected through the inducing-point subspace.
@@ -86,13 +96,17 @@ where $b_\theta$ is the closed-form bridge drift projected through the inducing-
 **Lagrangian and dual coupling.** The training objective couples the variational evidence lower bound to a denoising score-matching constraint via a Lagrange multiplier $\lambda \in \mathbb{R}_{\ge 0}$:
 
 $$
-\mathcal{L}(\theta, \lambda) = -\operatorname{ELBO}(\theta) + \lambda \bigl(\mathcal{L}_{\mathrm{score}}(\theta) - \tau\bigr), \tag{6}
+
+\mathcal{L}(\theta, \lambda) = -\operatorname{ELBO}(\theta) + \lambda \bigl(\mathcal{L}_{\mathrm{score}}(\theta) - \tau\bigr), \qquad \text{(6)}
+
 $$
 
 where $\tau > 0$ is a fixed score-matching budget and $\mathcal{L}_{\mathrm{score}}$ is the squared error between the score head’s prediction and the analytic Gaussian-noise score target. The primal update is gradient descent on $\theta$ with $\lambda$ detached. The dual update is projected gradient ascent on $\lambda$:
 
 $$
-\lambda^{(k+1)} = \Bigl[\lambda^{(k)} + \eta_{\mathrm{dual}}\bigl(\mathcal{L}_{\mathrm{score}}(\theta^{(k)}) - \tau\bigr)\Bigr]_+. \tag{7}
+
+\lambda^{(k+1)} = \Bigl[\lambda^{(k)} + \eta_{\mathrm{dual}}\bigl(\mathcal{L}_{\mathrm{score}}(\theta^{(k)}) - \tau\bigr)\Bigr]_+. \qquad \text{(7)}
+
 $$
 
 #### Assumptions
@@ -105,8 +119,10 @@ $$
 > **Conjecture 1 (Closed-Form Marginalised Drift Under Dual Coupling).** Under assumptions (A1)–(A4), the saddle point $(\theta^\star, \lambda^\star)$ of the Lagrangian $\mathcal{L}(\theta, \lambda)$ exists and is reached by alternating primal–dual updates with appropriate step-size schedules. At the saddle point, the noise-marginalised drift
 >
 > $$
+
 > \bar{b}_{\theta^\star}(x, t) = \mathbb{E}_\zeta\bigl[b_{\theta^\star}(x, t \mid \zeta)\bigr]
 > $$
+
 >
 > recovers the closed-form Gaussian-entropic optimal-control bridge drift of Section 1.2 in expectation, with reparameterisation-gradient bias zero by construction (Kingma and Welling, 2014; Figurnov et al., 2018) and Monte Carlo variance decaying at rate $O(N_{\mathrm{MC}}^{-1})$ for Sobol bundles under (A1) and at rate $O(N_{\mathrm{MC}}^{-1/2})$ for Gaussian-IID bundles. The endogenous diffusion $\varepsilon_t$ enters the closed form through a local linearisation around the current GMM mean, with residual error bounded by $O(\lVert\nabla\varepsilon\rVert_\infty \cdot \Delta t^2)$ per integration step.
 
