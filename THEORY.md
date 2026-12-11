@@ -102,18 +102,13 @@ $$
 - **(A3) Endogenous-diffusion regularity.** The state-dependent diffusion coefficient $\varepsilon_t = \varepsilon(x_t; \phi)$ is bounded below by a strictly positive floor and $C^1$ in $x$; its derivative satisfies a Lipschitz bound that is uniform in the GMM parameters $\phi$.
 - **(A4) Slater-type dual feasibility.** There exists $\theta^\dagger$ in the parameter manifold such that $\mathcal{L}_{\mathrm{score}}(\theta^\dagger) < \tau$.
 
-> **Conjecture 1 (Closed-Form Marginalised Drift Under Dual Coupling).** Under assumptions (A1)–(A4), the saddle point $(\theta^\star, \lambda^\star)$ of the Lagrangian $\mathcal{L}(\theta, \lambda)$ exists and is reached by alternating primal–dual updates with appropriate step-size schedules. At the saddle point, the noise-marginalised drift
->
-> 
+**Conjecture 1 (Closed-Form Marginalised Drift Under Dual Coupling).** Under assumptions (A1)–(A4), the saddle point $(\theta^\star, \lambda^\star)$ of the Lagrangian $\mathcal{L}(\theta, \lambda)$ exists and is reached by alternating primal–dual updates with appropriate step-size schedules. At the saddle point, the noise-marginalised drift
 
 $$
-> \bar{b}_{\theta^\star}(x, t) = \mathbb{E}_\zeta\bigl[b_{\theta^\star}(x, t \mid \zeta)\bigr]
->
+\bar{b}_{\theta^\star}(x, t) = \mathbb{E}_\zeta\bigl[b_{\theta^\star}(x, t \mid \zeta)\bigr]
 $$
 
->
-> recovers the closed-form Gaussian-entropic optimal-control bridge drift of Section 1.2 in expectation, with reparameterisation-gradient bias zero by construction (Kingma and Welling, 2014; Figurnov et al., 2018) and Monte Carlo variance decaying at rate $O(N_{\mathrm{MC}}^{-1})$ for Sobol bundles under (A1) and at rate $O(N_{\mathrm{MC}}^{-1/2})$ for Gaussian-IID bundles. The endogenous diffusion $\varepsilon_t$ enters the closed form through a local linearisation around the current GMM mean, with residual error bounded by $O(\lVert\nabla\varepsilon\rVert_\infty \cdot \Delta t^2)$ per integration step.
-
+recovers the closed-form Gaussian-entropic optimal-control bridge drift of Section 1.2 in expectation...
 ---
 
 ## References
