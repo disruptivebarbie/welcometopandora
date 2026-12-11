@@ -5,6 +5,7 @@ use hackathon_inferno::{
     train::{self, TrainingData, TrainingOptions},
 };
 use inferno::candle::Device;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -124,19 +125,41 @@ fn device(name: &str) -> Result<Device> {
 fn main() -> Result<()> {
     match Cli::parse().command {
         Action::Infer { input, endpoint } => {
+            let token = std::env::var("HACKATHON_INFERENCE_TOKEN")
+                .context("set HACKATHON_INFERENCE_TOKEN to the token issued by Pandora")?;
+            ensure!(
+                token.len() == 43
+                    && token.bytes().all(|byte| {
+                        byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+                    }),
+                "invalid HACKATHON_INFERENCE_TOKEN"
+            );
             ensure!(endpoint.starts_with("https://"), "use an HTTPS inference endpoint");
-            let request = std::fs::File::open(&input)
-                .with_context(|| format!("could not open {}", input.display()))?;
-            let status = Command::new("curl")
+            let mut input_arg = std::ffi::OsString::from("@");
+            input_arg.push(if input.is_absolute() {
+                input
+            } else {
+                Path::new(".").join(input)
+            });
+            let mut curl = Command::new("curl")
+                .env_remove("HACKATHON_INFERENCE_TOKEN")
                 .args([
                     "--disable", "--proto", "=https", "--silent", "--show-error",
                     "--fail-with-body", "--connect-timeout", "5", "--max-time", "55",
-                    "--header", "Content-Type: application/json",
-                    "--data-binary", "@-", "--url", &endpoint,
+                    "--config", "-", "--header", "Content-Type: application/json",
+                    "--data-binary",
                 ])
-                .stdin(Stdio::from(request))
-                .status()
+                .arg(input_arg)
+                .args(["--url", &endpoint])
+                .stdin(Stdio::piped())
+                .spawn()
                 .context("could not run curl")?;
+            let config_result = writeln!(
+                curl.stdin.take().context("could not open curl stdin")?,
+                "header = \"Authorization: Bearer {token}\""
+            );
+            let status = curl.wait().context("could not wait for curl")?;
+            config_result.context("could not pass credentials to curl")?;
             ensure!(status.success(), "hosted inference request failed");
         }
         Action::Train(args) => {

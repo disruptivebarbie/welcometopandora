@@ -96,16 +96,47 @@ terminal come from `notebook-workspace`
 
 ## Hosted inference with real weights
 
-Use the DeepKernels API deployment's HTTPS endpoint and curl 7.76 or newer:
+Open Pandora and select **Get an inference token** in the hackathon banner.
+Save the token when it appears. Pandora issues one token per IP for the
+event, with seven inference requests per token. The token works from any
+network until the allocation is used or the demo closes. The demo is free.
+
+Set `HACKATHON_INFERENCE_TOKEN` in your shell environment, then use the
+published HTTPS inference endpoint and curl 7.76 or newer:
 
 ```sh
 cargo run --locked -- infer --input features.json \
-  --endpoint https://YOUR_API_HOST/api/hackathon/infer
+  --endpoint https://YOUR_PUBLIC_ENDPOINT/api/hackathon/infer
 ```
 
 `features.json` contains `{"x":[...],"manifest_hash":"..."}`, with one
 feature vector in the hosted model's input order. Use the deployment's
-feature manifest for the vector and layout hash. The endpoint returns the
+feature manifest for the vector and layout hash. The endpoint returns
 predictive mean, variance, per-latent statistics and worker latency as JSON.
-It requires no account or AWS credentials. The hosted checkpoint stays on AWS.
-Local `train --weights` still warm-starts the trainer from a caller-supplied checkpoint.
+Local `train --weights` still warm-starts from a caller-supplied checkpoint.
+
+### Run the inference proxy in Docker
+
+Set `HACKATHON_API_ORIGIN` to your deployment's HTTPS DeepKernels API origin
+at runtime. Publish this proxy over HTTPS for remote clients.
+
+```sh
+docker build -t hackathon-inferno .
+docker run --rm -p 127.0.0.1:8080:8080 \
+  --env HACKATHON_API_ORIGIN hackathon-inferno
+```
+
+For a local check, send the token as a bearer header over loopback:
+
+```sh
+printf 'header = "Authorization: Bearer %s"\n' "$HACKATHON_INFERENCE_TOKEN" |
+  curl --disable --config - --fail-with-body \
+    --header 'Content-Type: application/json' --data-binary @features.json \
+    http://127.0.0.1:8080/api/hackathon/infer
+```
+
+Browser clients on any origin can send the same bearer header and JSON to
+the published proxy URL. DeepKernels API validates the token and charges
+one request per dispatch attempt. Responses include `401 invalid_token`,
+`429 token_exhausted` and `410 demo_closed`. `GET /healthz` checks the
+proxy process.
