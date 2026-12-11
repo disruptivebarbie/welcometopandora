@@ -108,7 +108,8 @@ $$
 \bar{b}_{\theta^\star}(x, t) = \mathbb{E}_\zeta\bigl[b_{\theta^\star}(x, t \mid \zeta)\bigr]
 $$
 
-recovers the closed-form Gaussian-entropic optimal-control bridge drift of Section 1.2 in expectation...
+recovers the closed-form Gaussian-entropic optimal-control bridge drift of Section 1.2 in expectation, with reparameterisation-gradient bias zero by construction (Kingma and Welling, 2014; Figurnov et al., 2018) and Monte Carlo variance decaying at rate $O(N_{\mathrm{MC}}^{-1})$ for Sobol bundles under (A1) and at rate $O(N_{\mathrm{MC}}^{-1/2})$ for Gaussian-IID bundles. The endogenous diffusion $\varepsilon_t$ enters the closed form through a local linearisation around the current GMM mean, with residual error bounded by $O(\|\nabla \varepsilon\|_\infty \cdot \Delta t^2)$ per integration step.
+
 ---
 
 ## References
