@@ -30,7 +30,7 @@ def welcome():
     print("A sovereign workspace with a Mistral gate.")
     print("Entirely proprietary technology.")
     print("Hosted on AWS Lambda for access to GPU resources.")
-    print("\nCtrl-G: claim terminal control   Ctrl-Q: leave the demo\n")
+    print("\nCtrl-G: reclaim terminal control   Ctrl-Q: leave the demo\n")
 
 
 def stop(process):
@@ -71,6 +71,7 @@ def run(args):
     command.append("0")  # Bind an available loopback port.
     if not args.no_pause:
         input("Press Enter to open your workspace (Ctrl-C to cancel)… ")
+    print("Starting the workspace shell…", flush=True)
     child = None
     client = None
     # Launch output contains a session token: keep it in an anonymous private file.
@@ -82,7 +83,9 @@ def run(args):
             connection = None
             while time.monotonic() < deadline:
                 output = os.pread(log.fileno(), 65536, 0).decode("utf-8", errors="replace")
-                connection = re.search(r"Open (http://127\.0\.0\.1:\d+)/#([a-zA-Z0-9-]+)", output)
+                connection = re.search(
+                    r"(?m)^Open (http://127\.0\.0\.1:\d+)/#([a-zA-Z0-9-]+)\r?\n", output
+                )
                 if connection:
                     break
                 if child.poll() is not None:
@@ -93,7 +96,7 @@ def run(args):
             if connection is None:
                 raise RuntimeError("Timed out waiting for the workspace daemon. Check remote connectivity/configuration.")
             environment = dict(os.environ, DK_IDE_URL=connection[1], DK_IDE_TOKEN=connection[2])
-            client = subprocess.Popen([str(tui)], cwd=repo, env=environment)
+            client = subprocess.Popen([str(tui), "--claim"], cwd=repo, env=environment)
             return client.wait()
         finally:
             stop(client)

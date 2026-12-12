@@ -8,7 +8,7 @@ use ratatui::{
     prelude::*,
     widgets::{Block, Paragraph, Widget},
 };
-use serde::Deserialize;
+use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
 use std::{
     io::{self, Read},
@@ -70,7 +70,7 @@ impl Api {
             token,
         })
     }
-    fn request(&self, action: Option<Value>) -> Result<Value> {
+    fn request<T: DeserializeOwned>(&self, action: Option<Value>) -> Result<T> {
         let request = self
             .agent
             .request(
@@ -106,6 +106,8 @@ impl Api {
         Ok(serde_json::from_slice(&bytes)?)
     }
 }
+const INPUT_QUEUE_CAPACITY: usize = 32;
+
 struct Restore;
 fn restore() {
     let _ = disable_raw_mode();
@@ -189,34 +191,39 @@ fn submit(tx: &SyncSender<Value>, generation: &str, client: &str, mut action: Va
         .context("input queue busy; input was not submitted")
 }
 fn main() -> Result<()> {
+    let auto_claim = std::env::args().any(|a| a == "--claim");
     if std::env::args().any(|a| a == "--help") {
-        println!("dk-terminal-tui: set DK_IDE_URL=http://127.0.0.1:PORT and DK_IDE_TOKEN from daemon launch. Ctrl-G claims control; Ctrl-Q detaches; Ctrl-C goes to child. Snapshot polling prototype.");
+        println!("dk-terminal-tui: set DK_IDE_URL=http://127.0.0.1:PORT and DK_IDE_TOKEN from daemon launch. --claim claims control on startup; Ctrl-G claims control manually; Ctrl-Q detaches; Ctrl-C goes to child.");
         return Ok(());
     }
     let api = Api::new(
         std::env::var("DK_IDE_URL").unwrap_or_else(|_| "http://127.0.0.1:8787".into()),
         std::env::var("DK_IDE_TOKEN").context("DK_IDE_TOKEN is required")?,
     )?;
-    let initial: Snapshot = serde_json::from_value(api.request(None)?)?;
+    let initial: Snapshot = api.request(None)?;
     if initial.protocol != 1 {
         bail!("unsupported daemon protocol");
     }
-    let (tx, rx) = mpsc::sync_channel::<Value>(32);
+    let (tx, rx) = mpsc::sync_channel::<Value>(INPUT_QUEUE_CAPACITY);
     let (updates, results) = mpsc::sync_channel::<Result<(Snapshot, bool)>>(1);
     thread::spawn(move || loop {
         let mut claimed = false;
         let result = (|| {
             match rx.recv_timeout(Duration::from_millis(50)) {
                 Ok(action) => {
-                    claimed = action["type"] == "claim";
-                    api.request(Some(action))?;
+                    // Send queued keystrokes in order before fetching another full grid.
+                    let queued = rx.try_iter().take(INPUT_QUEUE_CAPACITY - 1);
+                    for action in std::iter::once(action).chain(queued) {
+                        claimed |= action["type"] == "claim";
+                        api.request::<Value>(Some(action))?;
+                    }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
                     return Err(anyhow::anyhow!("detached"))
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => (),
             }
-            Ok((serde_json::from_value(api.request(None)?)?, claimed))
+            Ok((api.request(None)?, claimed))
         })();
         if updates.send(result).is_err() {
             break;
@@ -242,6 +249,10 @@ fn main() -> Result<()> {
     );
     let mut snapshot = initial;
     let mut status = "Read only; Ctrl-G claims control".to_string();
+    if auto_claim {
+        submit(&tx, &snapshot.generation, &client, json!({"type":"claim"}))?;
+        status = "Connecting to shell…".into();
+    }
     let mut controlled = false;
     let mut renewed = Instant::now();
     let mut dirty = true;
@@ -266,6 +277,7 @@ fn main() -> Result<()> {
                             )?;
                         }
                         controlled = true;
+                        renewed = Instant::now();
                         status = "Controlling shell".into();
                     }
                     dirty |= next != snapshot || claimed;
@@ -279,7 +291,7 @@ fn main() -> Result<()> {
                 }
             }
         }
-        if controlled && renewed.elapsed() > Duration::from_secs(5) {
+        if controlled && !snapshot.terminal.eof && renewed.elapsed() > Duration::from_secs(5) {
             if let Err(e) = submit(&tx, &snapshot.generation, &client, json!({"type":"claim"})) {
                 status = e.to_string();
                 dirty = true;
@@ -296,12 +308,17 @@ fn main() -> Result<()> {
                 .split(f.area());
                 f.render_widget(Paragraph::new(clean(&snapshot.workspace)), areas[0]);
                 f.render_widget(GridWidget(&snapshot.terminal), areas[1]);
+                let display_status = if snapshot.terminal.eof {
+                    "Workspace shell exited"
+                } else {
+                    &status
+                };
                 f.render_widget(
                     Paragraph::new(format!(
                         "{} | Ctrl-G control | Ctrl-Q detach",
-                        clean(&status)
+                        clean(display_status)
                     ))
-                    .block(Block::default().title("Pandora terminal · polling preview")),
+                    .block(Block::default().title("Pandora terminal")),
                     areas[2],
                 );
                 let (row, col) = snapshot.terminal.cursor;
@@ -324,7 +341,7 @@ fn main() -> Result<()> {
                 }
                 if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('g') {
                     Some(json!({"type":"claim"}))
-                } else if controlled {
+                } else if controlled && !snapshot.terminal.eof {
                     key_bytes(k, snapshot.terminal.app_cursor)
                         .map(|bytes| json!({"type":"input","bytes":bytes}))
                 } else {
@@ -333,7 +350,7 @@ fn main() -> Result<()> {
             }
             Event::Resize(cols, rows) => {
                 dirty = true;
-                if controlled {
+                if controlled && !snapshot.terminal.eof {
                     Some(
                         json!({"type":"resize","cols":cols.max(1),"rows":rows.saturating_sub(3).max(1)}),
                     )
@@ -341,7 +358,7 @@ fn main() -> Result<()> {
                     None
                 }
             }
-            Event::Paste(text) if controlled => {
+            Event::Paste(text) if controlled && !snapshot.terminal.eof => {
                 if text.len() > 4096 || text.contains('\x1b') {
                     status = "Paste rejected: maximum 4096 bytes, no escape characters".into();
                     dirty = true;

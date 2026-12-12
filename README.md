@@ -64,11 +64,15 @@ just show-off-build
 just show-off
 ```
 
-The local terminal starts a loopback daemon and opens this repo in Ratatui.
-Press Enter, then Ctrl-G to take control. Run
+`just show-off-build` builds the CPU-only daemon and Ratatui client into
+`.show-off-target`. Run it again after changing the terminal source. The launcher
+starts a loopback daemon and opens this repo in Ratatui.
+Press Enter to open the workspace. The demo claims terminal control automatically.
+If control is lost, press Ctrl-G to reclaim it. Run
 `cargo run --locked -- train --smoke --out out/terminal-demo` in the workspace
 shell. Ctrl-Q detaches and stops the demo daemon. Python 3.9+ runs the existing
-show-off launcher. Its banner retains the original Pandora demo copy.
+show-off launcher. This client renders the workspace shell and sends keyboard
+input to it. The notebook editor and composer are outside this demo's scope.
 
 ## Port scope
 
